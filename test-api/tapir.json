@@ -1,0 +1,96 @@
+{
+  "formatVersion": "1",
+  "name": "Tapir Demo API",
+  "baseUrl": "http://127.0.0.1:8080",
+  "requests": {
+    "createItem": {
+      "operation": {"protocol": "http", "method": "POST", "path": "/items", "consumes": "application/json"},
+      "inputs": [{"name": "body.name", "required": true, "schema": {"type": "string"}}],
+      "responses": {"201": {"description": "Created", "schema": {"type": "object"}}},
+      "custom": true
+    },
+    "getItem": {
+      "operation": {"protocol": "http", "method": "GET", "path": "/items/{id}"},
+      "inputs": [{"name": "path.id", "required": true}],
+      "custom": true
+    },
+    "deleteItem": {
+      "operation": {"protocol": "http", "method": "DELETE", "path": "/items/{id}"},
+      "inputs": [{"name": "path.id", "required": true}],
+      "custom": true
+    }
+  },
+  "scenarios": {
+    "create": {
+      "inputs": [{"name": "itemName", "default": "Desk lamp"}, {"name": "optional", "default": null}],
+      "outputs": [{"name": "itemId", "value": "{{itemId}}"}],
+      "steps": [{
+        "id": "create", "type": "request", "requestId": "createItem",
+        "inputs": {"body.name": "{{itemName}}"},
+        "extract": {"itemId": "$.body.id"},
+        "expect": [{"path": "$.status", "op": "equals", "value": 201}],
+        "timeout": 5000
+      }]
+    },
+    "read": {
+      "inputs": [{"name": "itemId"}],
+      "steps": [{
+        "id": "read", "type": "request", "requestId": "getItem",
+        "inputs": {"path.id": "{{itemId}}"},
+        "expect": [
+          {"path": "$.status", "op": "equals", "value": 200},
+          {"path": "$.body.name", "op": "equals", "value": "Desk lamp"}
+        ]
+      }]
+    },
+    "remove": {
+      "inputs": [{"name": "itemId"}],
+      "steps": [{
+        "id": "remove", "type": "request", "requestId": "deleteItem",
+        "inputs": {"path.id": "{{itemId}}"},
+        "expect": [{"path": "$.status", "op": "equals", "value": 204}]
+      }]
+    },
+    "verifyMissing": {
+      "inputs": [{"name": "itemId"}],
+      "steps": [{
+        "id": "verifyMissing", "type": "request", "requestId": "getItem",
+        "inputs": {"path.id": "{{itemId}}"},
+        "expect": [{"path": "$.status", "op": "equals", "value": 404}]
+      }]
+    },
+    "cleanup": {
+      "inputs": [{"name": "itemId"}],
+      "steps": [{
+        "id": "cleanup", "type": "request", "requestId": "deleteItem",
+        "inputs": {"path.id": "{{itemId}}"},
+        "expect": [{"path": "$.status", "op": "in", "value": [204, 404]}]
+      }]
+    }
+  },
+  "root": {
+    "name": "root",
+    "main": {
+      "groups": [
+        {
+          "name": "with-setup",
+          "setup": [{"scenarioId": "create", "outputs": {"itemId": "itemId"}}],
+          "main": {"scenarios": [{"scenarioId": "read"}]},
+          "tearDown": [{"scenarioId": "remove"}]
+        },
+        {
+          "name": "item-lifecycle",
+          "main": {
+            "scenarios": [
+              {"scenarioId": "create", "outputs": {"itemId": "itemId"}},
+              {"scenarioId": "read"},
+              {"scenarioId": "remove"},
+              {"scenarioId": "verifyMissing"}
+            ]
+          },
+          "tearDown": [{"scenarioId": "cleanup"}]
+        }
+      ]
+    }
+  }
+}

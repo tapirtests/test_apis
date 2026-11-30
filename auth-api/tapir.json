@@ -1,0 +1,729 @@
+{
+  "formatVersion": "1",
+  "name": "Tapir Auth API",
+  "baseUrl": "http://127.0.0.1:8081",
+  "securitySchemes": {
+    "BearerAuth": {
+      "type": "apiKey",
+      "in": "header",
+      "paramName": "Authorization",
+      "prefix": "Bearer "
+    }
+  },
+  "requests": {
+    "register": {
+      "operation": {
+        "protocol": "http",
+        "method": "POST",
+        "path": "/register",
+        "consumes": "application/json"
+      },
+      "inputs": [
+        {
+          "name": "body.login",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "body.password",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    },
+    "login": {
+      "operation": {
+        "protocol": "http",
+        "method": "POST",
+        "path": "/login",
+        "consumes": "application/json"
+      },
+      "inputs": [
+        {
+          "name": "body.login",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "body.password",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    },
+    "refresh": {
+      "operation": {
+        "protocol": "http",
+        "method": "POST",
+        "path": "/refresh",
+        "consumes": "application/json"
+      },
+      "inputs": [
+        {
+          "name": "body.refresh_token",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    },
+    "listSessions": {
+      "operation": {
+        "protocol": "http",
+        "method": "GET",
+        "path": "/sessions"
+      },
+      "inputs": [
+        {
+          "name": "auth.BearerAuth",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    },
+    "deleteSession": {
+      "operation": {
+        "protocol": "http",
+        "method": "DELETE",
+        "path": "/sessions/{id}"
+      },
+      "inputs": [
+        {
+          "name": "path.id",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "auth.BearerAuth",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    },
+    "setName": {
+      "operation": {
+        "protocol": "http",
+        "method": "PUT",
+        "path": "/me/name",
+        "consumes": "application/json"
+      },
+      "inputs": [
+        {
+          "name": "body.name",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "auth.BearerAuth",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "custom": true
+    }
+  },
+  "scenarios": {
+    "anonymous": {
+      "steps": [
+        {
+          "id": "listWithoutToken",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": null
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            },
+            {
+              "path": "$.headers['www-authenticate']",
+              "op": "equals",
+              "value": "Bearer"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "updateWithoutToken",
+          "type": "request",
+          "requestId": "setName",
+          "inputs": {
+            "auth.BearerAuth": null,
+            "body.name": "Alex"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            },
+            {
+              "path": "$.headers['www-authenticate']",
+              "op": "equals",
+              "value": "Bearer"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "deleteWithoutToken",
+          "type": "request",
+          "requestId": "deleteSession",
+          "inputs": {
+            "auth.BearerAuth": null,
+            "path.id": "unknown"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            },
+            {
+              "path": "$.headers['www-authenticate']",
+              "op": "equals",
+              "value": "Bearer"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "refreshWithInvalidToken",
+          "type": "request",
+          "requestId": "refresh",
+          "inputs": {
+            "body.refresh_token": "invalid"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        }
+      ]
+    },
+    "clientLifecycle": {
+      "inputs": [
+        {
+          "name": "login",
+          "default": "demo-{{random.uuid}}"
+        },
+        {
+          "name": "password",
+          "default": "{{random.string(16)}}"
+        }
+      ],
+      "steps": [
+        {
+          "id": "invalidPassword",
+          "type": "request",
+          "requestId": "register",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "Invalid!"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 400
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "register",
+          "type": "request",
+          "requestId": "register",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "{{password}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 201
+            },
+            {
+              "path": "$.body.login",
+              "op": "equals",
+              "value": "{{login}}"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "duplicateLogin",
+          "type": "request",
+          "requestId": "register",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "{{password}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 409
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "wrongPassword",
+          "type": "request",
+          "requestId": "login",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "{{password}}Wrong"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "firstLogin",
+          "type": "request",
+          "requestId": "login",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "{{password}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            }
+          ],
+          "extract": {
+            "firstAccess": "$.body.access_token",
+            "firstRefresh": "$.body.refresh_token"
+          },
+          "timeout": 5000
+        },
+        {
+          "id": "firstSession",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{firstAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body",
+              "op": "length",
+              "value": 1
+            },
+            {
+              "path": "$.body[0].current",
+              "op": "equals",
+              "value": true
+            }
+          ],
+          "extract": {
+            "firstID": "$.body[0].id"
+          },
+          "timeout": 5000
+        },
+        {
+          "id": "secondLogin",
+          "type": "request",
+          "requestId": "login",
+          "inputs": {
+            "body.login": "{{login}}",
+            "body.password": "{{password}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            }
+          ],
+          "extract": {
+            "secondAccess": "$.body.access_token",
+            "secondRefresh": "$.body.refresh_token"
+          },
+          "timeout": 5000
+        },
+        {
+          "id": "listTwoSessions",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body",
+              "op": "length",
+              "value": 2
+            },
+            {
+              "path": "$.body[0].current",
+              "op": "equals",
+              "value": true
+            },
+            {
+              "path": "$.body[1].id",
+              "op": "equals",
+              "value": "{{firstID}}"
+            },
+            {
+              "path": "$.body[1].current",
+              "op": "equals",
+              "value": false
+            }
+          ],
+          "extract": {
+            "secondID": "$.body[0].id"
+          },
+          "timeout": 5000
+        },
+        {
+          "id": "denyAnonymousDelete",
+          "type": "request",
+          "requestId": "deleteSession",
+          "inputs": {
+            "auth.BearerAuth": null,
+            "path.id": "{{firstID}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            },
+            {
+              "path": "$.headers['www-authenticate']",
+              "op": "equals",
+              "value": "Bearer"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "denyRefreshAsBearer",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{firstRefresh}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            },
+            {
+              "path": "$.headers['www-authenticate']",
+              "op": "equals",
+              "value": "Bearer"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "refreshFirst",
+          "type": "request",
+          "requestId": "refresh",
+          "inputs": {
+            "body.refresh_token": "{{firstRefresh}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body.access_token",
+              "op": "notEquals",
+              "value": "{{firstAccess}}"
+            },
+            {
+              "path": "$.body.refresh_token",
+              "op": "notEquals",
+              "value": "{{firstRefresh}}"
+            }
+          ],
+          "extract": {
+            "newAccess": "$.body.access_token",
+            "newRefresh": "$.body.refresh_token"
+          },
+          "timeout": 5000
+        },
+        {
+          "id": "rejectOldAccess",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{firstAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "rejectOldRefresh",
+          "type": "request",
+          "requestId": "refresh",
+          "inputs": {
+            "body.refresh_token": "{{firstRefresh}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "addName",
+          "type": "request",
+          "requestId": "setName",
+          "inputs": {
+            "auth.BearerAuth": "{{newAccess}}",
+            "body.name": "Alex"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body.name",
+              "op": "equals",
+              "value": "Alex"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "updateName",
+          "type": "request",
+          "requestId": "setName",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}",
+            "body.name": "Sasha"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body.login",
+              "op": "equals",
+              "value": "{{login}}"
+            },
+            {
+              "path": "$.body.name",
+              "op": "equals",
+              "value": "Sasha"
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "revokeFirst",
+          "type": "request",
+          "requestId": "deleteSession",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}",
+            "path.id": "{{firstID}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 204
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "rejectRevokedAccess",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{newAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "rejectRevokedRefresh",
+          "type": "request",
+          "requestId": "refresh",
+          "inputs": {
+            "body.refresh_token": "{{newRefresh}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "listRemainingSession",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 200
+            },
+            {
+              "path": "$.body",
+              "op": "length",
+              "value": 1
+            },
+            {
+              "path": "$.body[0].id",
+              "op": "equals",
+              "value": "{{secondID}}"
+            },
+            {
+              "path": "$.body[0].current",
+              "op": "equals",
+              "value": true
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "revokeCurrent",
+          "type": "request",
+          "requestId": "deleteSession",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}",
+            "path.id": "{{secondID}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 204
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "rejectLastAccess",
+          "type": "request",
+          "requestId": "listSessions",
+          "inputs": {
+            "auth.BearerAuth": "{{secondAccess}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        },
+        {
+          "id": "rejectLastRefresh",
+          "type": "request",
+          "requestId": "refresh",
+          "inputs": {
+            "body.refresh_token": "{{secondRefresh}}"
+          },
+          "expect": [
+            {
+              "path": "$.status",
+              "op": "equals",
+              "value": 401
+            }
+          ],
+          "timeout": 5000
+        }
+      ]
+    }
+  },
+  "root": {
+    "name": "root",
+    "main": {
+      "scenarios": [
+        {
+          "scenarioId": "anonymous"
+        },
+        {
+          "scenarioId": "clientLifecycle"
+        }
+      ]
+    }
+  }
+}
